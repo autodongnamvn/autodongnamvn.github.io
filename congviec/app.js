@@ -52,6 +52,7 @@ const ICON = {
   more: '<circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/>',
   tick: '<path d="M5 12l5 5 9-10"/>',
   task: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
 };
 const ic = (k, s = 20, w = 2) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
@@ -88,6 +89,10 @@ function onRoute() {
     routeUnsubs.push(store.watch({ doc: `tasks/${id}` }, d => setSrc('one', d ? [d] : [])));
     if (isAdmin()) routeUnsubs.push(store.watch({ col: 'tasks', where: [['parentId', '==', id]] }, d => setSrc('subs', d)));
     routeUnsubs.push(store.watch({ col: `tasks/${id}/log`, order: ['at', 'asc'] }, d => { S.log = d; S.logFor = id; render(); }));
+  }
+  if (S.route.name === 'baocao' && isMgr()) {
+    const spec = isAdmin() ? { col: 'tasks', where: [['status', '==', 'done']] } : { col: 'tasks', where: [['ownerDept', '==', myDept()]] };
+    routeUnsubs.push(store.watch(spec, d => { S.rep = d; render(); }));
   }
   if (S.route.name !== 't' || !isDesk()) window.scrollTo(0, 0);
   const p = $('.panel'); if (p) p.scrollTop = 0;
@@ -184,6 +189,7 @@ function pageView(name, id) {
     case 'duan': return id ? projectView(id) : projectsView();
     case 'mau': return templatesView();
     case 'phong': return deptView();
+    case 'baocao': return reportView();
     case 'admin': return adminView();
     default: return homeView();
   }
@@ -204,6 +210,7 @@ function sideNav(cur) {
     ${it('duan', 'folder', 'Dự án', myProjects().filter(p => p.status !== 'closed').length)}
     ${it('mau', 'repeat', 'Việc định kỳ')}
     ${myDept() || isAdmin() ? it('phong', 'users', isAdmin() ? 'Phòng ban' : 'Phòng của tôi') : ''}
+    ${isMgr() ? it('baocao', 'chart', 'Báo cáo') : ''}
     ${isAdmin() ? it('admin', 'gear', 'Quản trị') : ''}
     <button class="me" data-a="menu">${av(me(), 'lg')}<span><b>${esc(S.me.name)}</b><small>${esc(short(S.me.dept))} · ${ROLE[S.me.role]}</small></span></button>
   </aside>`;
@@ -467,6 +474,68 @@ function deptPeople(D) {
         <div class="sec"><h2>Việc nhận từ phòng khác</h2><span class="cnt">${inbound.length}</span></div>${listBox(inbound.sort(byDue).map(t => taskRow(t, { who: 'owner', extra: 'từ ' + short(t.assignerDept) })), 'Không có.')}
         <div class="sec"><h2>Việc giao cho phòng khác</h2><span class="cnt">${outbound.length}</span></div>${listBox(outbound.sort(byDue).map(t => taskRow(t, { who: 'owner', extra: short(t.ownerDept) })), 'Không có.')}
       </div></div>`;
+}
+
+// ---------- Báo cáo ----------
+function repRange(p) {
+  const T = today(), d = parse(T);
+  if (p === 'today') return [T, T, 'Hôm nay'];
+  if (p === '7d') return [addDays(T, -6), T, '7 ngày qua'];
+  if (p === 'prev') { const a = ymd(new Date(d.getFullYear(), d.getMonth() - 1, 1)), b = ymd(new Date(d.getFullYear(), d.getMonth(), 0)); return [a, b, 'Tháng trước']; }
+  return [T.slice(0, 8) + '01', T, 'Tháng này'];
+}
+function reportView() {
+  if (!isMgr()) return pageHead({ title: 'Báo cáo' }) + `<div class="wrap content"><div class="empty">Chỉ quản lý phòng và quản trị xem được báo cáo.</div></div>`;
+  const P = S.repP || 'month', [from, to, plabel] = repRange(P);
+  const odept = t => t.ownerDept || deptOf(t.owner) || 'Chưa có phòng';
+  const pool = new Map(); (S.rep || []).forEach(t => pool.set(t.id, t)); allTasks().forEach(t => pool.set(t.id, t));
+  const scope = t => isAdmin() || odept(t) === myDept();
+  const all = [...pool.values()].filter(scope);
+  const doneDay = t => t.doneAt ? ymd(new Date(t.doneAt)) : '';
+  const done = all.filter(t => t.status === 'done' && doneDay(t) >= from && doneDay(t) <= to);
+  const onTime = t => !t.due || doneDay(t) <= t.due;
+  const open = all.filter(t => isOpen(t) && !t.arch), late = open.filter(t => isLate(t));
+  const agg = list => { const d = list.filter(t => done.includes(t)), ok = d.filter(onTime).length, o = list.filter(t => open.includes(t)); return { d: d.length, ok, lt: d.length - ok, pct: d.length ? Math.round(ok / d.length * 100) : null, o: o.length, ov: o.filter(t => isLate(t)).length }; };
+  const tot = agg(all);
+  // theo ngày
+  const days = []; for (let x = from; x <= to; x = addDays(x, 1)) days.push(x);
+  const per = days.map(x => { const l = done.filter(t => doneDay(t) === x); return { x, ok: l.filter(onTime).length, lt: l.filter(t => !onTime(t)).length }; });
+  const maxD = Math.max(1, ...per.map(p => p.ok + p.lt));
+  const chart = days.length > 1 ? `<div class="card pad"><div class="sec" style="margin:0 0 8px"><h2>Hoàn thành theo ngày</h2><span class="sp"></span><span class="lg"><i class="ok"></i>Đúng hạn <i class="lt"></i>Trễ hạn</span></div>
+    <div class="rbars">${per.map(p => `<div class="rb" title="${fmtDM(p.x)}: ${p.ok + p.lt} việc (${p.lt} trễ)"><span class="n">${p.ok + p.lt || ''}</span><span class="col"><span class="lt" style="height:${p.lt / maxD * 100}%"></span><span class="ok" style="height:${p.ok / maxD * 100}%"></span></span><span class="d ${parse(p.x).getDay() === 0 ? 'sun' : ''}">${days.length > 10 ? parse(p.x).getDate() : fmtDM(p.x)}</span></div>`).join('')}</div></div>` : '';
+  // theo phòng
+  const depts = isAdmin() ? [...new Set([...S.depts, ...all.map(odept)])] : [myDept()];
+  const cells = a => `<td>${a.d}</td><td>${a.pct == null ? '–' : a.pct + '%'}</td><td class="${a.lt ? 'red' : ''}">${a.lt}</td><td>${a.o}</td><td class="${a.ov ? 'red' : ''}">${a.ov}</td>`;
+  const open1 = S.repDept ?? (isAdmin() ? '' : myDept());
+  const rows = depts.map(D => {
+    const inD = all.filter(t => odept(t) === D), a = agg(inD);
+    if (!a.d && !a.o && !S.users.size) return '';
+    const isOpenD = open1 === D;
+    const people = isOpenD ? [...new Set([...[...S.users.values()].filter(u => u.dept === D && u.active !== false).map(u => u.email), ...inD.map(t => t.owner)])]
+      .map(e => ({ e, a: agg(inD.filter(t => t.owner === e)) })).sort((x, y) => y.a.d - x.a.d || y.a.ov - x.a.ov) : [];
+    return `<tr class="dr ${isOpenD ? 'on' : ''}" data-a="rep-dept" data-v="${esc(D)}"><th><span class="car">${isOpenD ? '▾' : '▸'}</span>${esc(D)}</th>${cells(a)}</tr>`
+      + people.map(p => `<tr class="pr ${S.repUser === p.e ? 'on' : ''}" data-a="rep-user" data-e="${esc(p.e)}"><th>${av(p.e, 'xs')}<span>${esc(nm(p.e))}</span></th>${cells(p.a)}</tr>`).join('');
+  }).join('');
+  const table = `<div class="card" style="overflow:auto"><table class="rtab"><thead><tr><th>${isAdmin() ? 'Phòng ban / nhân sự' : 'Nhân sự'}</th><th>Hoàn thành</th><th>Đúng hạn</th><th>Trễ hạn</th><th>Đang mở</th><th>Quá hạn</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  // chi tiết nhân sự
+  let detail = '';
+  if (S.repUser) {
+    const e = S.repUser, mineD = done.filter(t => t.owner === e).sort((a, b) => b.doneAt - a.doneAt), mineO = open.filter(t => t.owner === e).sort(byDue);
+    detail = `<div class="card" id="repdetail" style="overflow:hidden"><div class="box-h">${av(e, 'sm')}<h3>${esc(nm(e))}</h3><small>${esc(short(deptOf(e)))} · ${plabel.toLowerCase()}</small><button class="ibtn ghost" data-a="rep-user" data-e="" aria-label="Đóng">${ic('x', 16)}</button></div>
+      <div class="sec" style="margin:10px 14px 4px"><h2>Đã hoàn thành</h2><span class="cnt">${mineD.length}</span></div>
+      ${mineD.length ? mineD.map(t => taskRow(t, { extra: `xong ${fmtDM(doneDay(t))}${onTime(t) ? '' : ' · trễ ' + diffDays(doneDay(t), t.due) + ' ngày'}` })).join('') : '<div style="padding:4px 14px 12px;font-size:13px;color:var(--mute)">Chưa có việc hoàn thành trong kỳ.</div>'}
+      <div class="sec" style="margin:10px 14px 4px"><h2>Đang mở</h2><span class="cnt">${mineO.length}</span></div>
+      ${mineO.length ? mineO.map(t => taskRow(t, { who: 'assigner' })).join('') : '<div style="padding:4px 14px 12px;font-size:13px;color:var(--mute)">Không có việc đang mở.</div>'}</div>`;
+  }
+  const chips = [['today', 'Hôm nay'], ['7d', '7 ngày'], ['month', 'Tháng này'], ['prev', 'Tháng trước']].map(([v, l]) => `<button class="${P === v ? 'on' : ''}" data-a="rep-p" data-v="${v}">${l}</button>`).join('');
+  const stat = (c, n, label, sub) => `<div class="stat" style="--c:${c}"><span>${label}</span><b>${n}</b><small>${sub}</small></div>`;
+  return pageHead({ title: 'Báo cáo', sub: `${plabel} · ${fmtDM(from)}${from !== to ? ' – ' + fmtDM(to) : ''} · tính theo người thực hiện` })
+    + `<div class="wrap content">
+      <div class="qd" style="margin:0">${chips}</div>
+      <div class="stats">${stat('#1E7D4F', tot.d, 'Hoàn thành', plabel.toLowerCase())}${stat('#3F3AAE', tot.pct == null ? '–' : tot.pct + '%', 'Đúng hạn', `${tot.ok}/${tot.d} việc`)}${stat('#E8A900', tot.lt, 'Xong nhưng trễ', 'hoàn thành sau hạn')}${stat('#D92D20', late.length, 'Đang quá hạn', 'tính đến hôm nay')}</div>
+      ${chart}
+      <div class="sec"><h2>${isAdmin() ? 'Theo phòng ban' : 'Theo nhân sự'}</h2><span class="sp"></span><small style="font-size:12px;color:var(--mute)">${isAdmin() ? 'bấm phòng để xem từng người, bấm người để xem chi tiết' : 'bấm vào từng người để xem chi tiết'}</small></div>
+      ${table}${detail}</div>`;
 }
 
 // ---------- Dự án ----------
@@ -797,7 +866,7 @@ const SHEETS = {
     return {
       title: S.me.name,
       body: `<div style="font-size:13px;color:var(--mute);margin-top:-4px">${esc(me())} · ${esc(S.me.dept || '')} · ${ROLE[S.me.role]}</div>
-        <div class="list menu">${r('#/duan', 'folder', 'Dự án')}${r('#/mau', 'repeat', 'Việc định kỳ')}${myDept() || isAdmin() ? r('#/phong', 'users', isAdmin() ? 'Phòng ban' : 'Phòng của tôi') : ''}${isAdmin() ? r('#/admin', 'gear', 'Quản trị người dùng') : ''}
+        <div class="list menu">${isMgr() ? r('#/baocao', 'chart', 'Báo cáo') : ''}${r('#/duan', 'folder', 'Dự án')}${r('#/mau', 'repeat', 'Việc định kỳ')}${myDept() || isAdmin() ? r('#/phong', 'users', isAdmin() ? 'Phòng ban' : 'Phòng của tôi') : ''}${isAdmin() ? r('#/admin', 'gear', 'Quản trị người dùng') : ''}
           ${P && P.state === 'default' ? `<button type="button" class="row" data-a="push-on">${ic('bell', 20)} Bật thông báo</button>` : ''}
           <button type="button" class="row" data-a="signout" style="color:var(--red-d)">Đăng xuất</button></div>`,
     };
@@ -1071,6 +1140,9 @@ function onClick(e) {
     case 'sub-del': return el.closest('.subrow').remove();
     case 'mtab': S.mineTab = d.v; S.who = ''; return render();
     case 'depttab': S.deptTab = d.v; return render();
+    case 'rep-p': S.repP = d.v; return render();
+    case 'rep-dept': S.repDept = S.repDept === d.v ? '__none' : d.v; S.repUser = ''; return render();
+    case 'rep-user': S.repUser = d.e === S.repUser ? '' : d.e; render(); if (S.repUser) setTimeout(() => $('#repdetail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); return;
     case 'deptf': S.deptF = d.v; S.deptTab = 'giao'; return render();
     case 'toggle-done': S.mineShowDone = !S.mineShowDone; return render();
     case 'cday': S.cal.day = d.d; if (d.d.slice(0, 7) !== S.cal.month) S.cal.month = d.d.slice(0, 7); return render();

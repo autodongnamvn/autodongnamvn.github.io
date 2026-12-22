@@ -312,3 +312,25 @@ button.stat{cursor:pointer;font:inherit}
 .subrow input[type=date]{width:136px}
 @media (max-width:560px){.subrow,.subrow:not(:has(input[type=date])){grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;padding-bottom:6px;border-bottom:1px dashed var(--line)}.subrow input[name=sub_t]{grid-row:1;grid-column:1/3}.subrow .ibtn{grid-row:1;grid-column:3}.subrow select{grid-row:2;grid-column:1/2}.subrow input[type=date]{grid-row:2;grid-column:2/4;width:auto}.subrow:not(:has(input[type=date])) select{grid-column:1/-1}}
 .fld .lbl{font-size:13px;font-weight:600}
+
+.rbars{display:flex;align-items:stretch;gap:3px;height:170px}
+.rb{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px}
+.rb .n{font-size:10.5px;color:var(--mute);height:14px}
+.rb .col{flex:1;width:100%;max-width:34px;display:flex;flex-direction:column;justify-content:flex-end;background:#F4F5F9;border-radius:4px;overflow:hidden}
+.rb .col .ok{background:#1E7D4F}.rb .col .lt{background:#E8A900}
+.rb .d{font-size:10.5px;color:var(--mute);white-space:nowrap}.rb .d.sun{color:var(--red-d)}
+.lg{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.lg i{display:inline-block;width:10px;height:10px;border-radius:2px}.lg i.ok{background:#1E7D4F}.lg i.lt{background:#E8A900;margin-left:6px}
+.rtab{width:100%;border-collapse:collapse;font-size:13.5px;min-width:560px}
+.rtab th,.rtab td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.rtab thead th{font-size:12px;color:var(--mute);font-weight:600;background:#FAFAFC}
+.rtab th:first-child{text-align:left}
+.rtab tbody tr{cursor:pointer}.rtab tbody tr:hover{background:#F7F7FB}
+.rtab tr.dr th{font-weight:600}.rtab tr.dr.on{background:#F1F0FA}
+.rtab .car{display:inline-block;width:16px;color:var(--mute)}
+.rtab tr.pr th{font-weight:400;padding-left:30px}.rtab tr.pr th>*{vertical-align:middle}.rtab tr.pr th span:last-child{margin-left:8px}
+.rtab tr.pr.on{background:#ECEBF7}
+.rtab td.red{color:var(--red-d);font-weight:600}
+.rtab th:first-child{position:sticky;left:0;z-index:1;background:#fff}
+.rtab thead th:first-child{background:#FAFAFC}
+.rtab tr.dr.on th:first-child{background:#F1F0FA}.rtab tr.pr.on th:first-child{background:#ECEBF7}
