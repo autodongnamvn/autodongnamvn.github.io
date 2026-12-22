@@ -295,3 +295,12 @@ nav.bn .plus{justify-self:center;width:52px;height:52px;margin-top:-22px;border-
 .demo-flag{position:fixed;bottom:calc(72px + var(--safe-b));left:8px;z-index:30;background:#F8D25A;color:#1C1856;font-size:11px;font-weight:700;border-radius:8px;padding:3px 8px;border:0}
 @media (min-width:1024px){.demo-flag{bottom:12px;left:auto;right:12px}}
 .tone-bad{color:var(--red-d)}.tone-warn{color:var(--org-d)}.tone-pink{color:var(--pink)}.tone-nav{color:var(--navy)}.tone-mute{color:var(--ink2)}.tone-ok{color:var(--grn)}
+
+.dcard{gap:10px}
+.dnums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.dnums>span{display:flex;flex-direction:column;align-items:flex-start}
+.dnums b{font-size:20px;line-height:1.1}
+.dnums small{font-size:11px;color:var(--mute)}
+.dnums .red b{color:var(--red-d)}
+button.stat{cursor:pointer;font:inherit}
+.stat.on{border-color:var(--c);box-shadow:0 0 0 1px var(--c) inset}

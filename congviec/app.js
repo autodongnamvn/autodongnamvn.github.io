@@ -402,31 +402,71 @@ function inboxView() {
 }
 
 // ---------- Phòng ban ----------
-function deptView() {
-  const D = isAdmin() ? (S.deptSel || myDept() || S.depts[0] || '') : myDept();
-  if (!D) return pageHead({ title: 'Phòng ban' }) + `<div class="wrap content"><div class="empty">Tài khoản chưa được gán phòng ban.</div></div>`;
-  const tasks = allTasks(), inD = tasks.filter(t => t.ownerDept === D), open = inD.filter(isOpen);
-  const late = open.filter(t => isLate(t)), rev = inD.filter(t => t.status === 'review');
+// Phòng ban: tính theo PHÒNG CỦA NGƯỜI GIAO VIỆC
+const adOf = t => t.assignerDept || U(t.assigner).dept || '';
+function deptStats(D) {
   const m0 = today().slice(0, 8) + '01';
-  const doneM = inD.filter(t => t.status === 'done' && t.doneAt && ymd(new Date(t.doneAt)) >= m0);
-  const onTime = doneM.length ? Math.round(doneM.filter(t => !t.due || ymd(new Date(t.doneAt)) <= t.due).length / doneM.length * 100) : null;
+  const all = allTasks().filter(t => !t.parentId && adOf(t) === D);
+  const open = all.filter(isOpen), late = open.filter(t => isLate(t)), rev = all.filter(t => t.status === 'review');
+  const doneM = all.filter(t => t.status === 'done' && t.doneAt && ymd(new Date(t.doneAt)) >= m0);
+  return { all, open, late, rev, doneM };
+}
+function deptView() {
+  if (isAdmin() && !S.route.id) return deptOverview();
+  const D = isAdmin() ? decodeURIComponent(S.route.id) : myDept();
+  if (!D) return pageHead({ title: 'Phòng ban' }) + `<div class="wrap content"><div class="empty">Tài khoản chưa được gán phòng ban.</div></div>`;
+  return deptDetail(D);
+}
+function deptOverview() {
+  const rows = S.depts.map(D => ({ D, ...deptStats(D) }));
+  const tot = rows.reduce((a, r) => (a.o += r.open.length, a.l += r.late.length, a.r += r.rev.length, a), { o: 0, l: 0, r: 0 });
+  const card = r => {
+    const ass = {}; r.open.forEach(t => { ass[t.assigner] = (ass[t.assigner] || 0) + 1; });
+    const top = Object.entries(ass).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const okPct = r.open.length ? Math.round((r.open.length - r.late.length) / r.open.length * 100) : 100;
+    return `<button class="pcard dcard" data-a="go" data-h="#/phong/${encodeURIComponent(r.D)}">
+      <b>${esc(r.D)}</b>
+      <span class="dnums"><span><b>${r.open.length}</b><small>đang mở</small></span><span class="${r.late.length ? 'red' : ''}"><b>${r.late.length}</b><small>quá hạn</small></span><span><b>${r.rev.length}</b><small>chờ duyệt</small></span><span><b>${r.doneM.length}</b><small>xong tháng</small></span></span>
+      <span class="bar" style="height:6px"><span style="width:${okPct}%"></span><span class="r" style="width:${100 - okPct}%"></span></span>
+      <span class="meta" style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)">${top.length ? `<span class="avs">${top.map(([e]) => av(e, 'xs')).join('')}</span><span>${top.length} người đang giao việc</span>` : 'Chưa giao việc nào đang mở'}</span>
+    </button>`;
+  };
+  return pageHead({ title: 'Phòng ban', sub: `${tot.o} việc đang mở · ${tot.l} quá hạn · ${tot.r} chờ duyệt — tính theo phòng của người giao` })
+    + `<div class="wrap content"><div class="pgrid">${rows.map(card).join('')}</div></div>`;
+}
+function deptDetail(D) {
+  const st = deptStats(D), tab = S.deptTab || 'giao', f = S.deptF || 'open';
+  const stat = (c, n, label, sub, v) => `<button class="stat ${f === v && tab === 'giao' ? 'on' : ''}" style="--c:${c}" data-a="deptf" data-v="${v}"><span>${label}</span><b>${n}</b><small>${sub}</small></button>`;
+  const tabs = tabBtn('depttab', 'giao', tab, 'Việc phòng giao', st.open.length) + tabBtn('depttab', 'ns', tab, 'Nhân sự & phối hợp');
+  let body = '';
+  if (tab === 'giao') {
+    const src = f === 'late' ? st.late : f === 'rev' ? st.rev : f === 'done' ? st.doneM : st.open;
+    const by = {}; src.forEach(t => (by[t.assigner] = by[t.assigner] || []).push(t));
+    const groups = Object.entries(by).sort((a, b) => b[1].length - a[1].length);
+    body = groups.length ? groups.map(([e, ts]) => `<div class="card" style="overflow:hidden"><div class="box-h">${av(e, 'sm')}<h3>${esc(nm(e))}</h3><small>giao ${ts.length} việc${ts.filter(t => isLate(t)).length ? ` · <b style="color:var(--red-d)">${ts.filter(t => isLate(t)).length} trễ</b>` : ''}</small></div>
+      ${ts.sort(byDue).map(t => taskRow(t, { who: 'owner', extra: t.ownerDept && t.ownerDept !== D ? short(t.ownerDept) : '' })).join('')}</div>`).join('')
+      : `<div class="empty">Không có việc nào ở mục này.</div>`;
+  } else body = deptPeople(D);
+  return pageHead({ title: esc(D), sub: 'Việc do người trong phòng giao', back: isAdmin() ? '#/phong' : '', tabs })
+    + `<div class="wrap content">
+      ${tab === 'giao' ? `<div class="stats">${stat('#3F3AAE', st.open.length, 'Đang mở', 'bấm để lọc', 'open')}${stat('#D92D20', st.late.length, 'Quá hạn', 'bấm để lọc', 'late')}${stat('#E8A900', st.rev.length, 'Chờ duyệt', 'bấm để lọc', 'rev')}${stat('#1E7D4F', st.doneM.length, 'Xong tháng này', 'bấm để lọc', 'done')}</div>` : ''}
+      ${body}</div>`;
+}
+function deptPeople(D) {
+  const tasks = allTasks(), open = tasks.filter(t => isOpen(t) && t.ownerDept === D);
   const inbound = tasks.filter(t => isOpen(t) && t.ownerDept === D && t.assignerDept && t.assignerDept !== D);
   const outbound = tasks.filter(t => isOpen(t) && t.assignerDept === D && t.ownerDept && t.ownerDept !== D);
   const members = [...S.users.values()].filter(u => u.dept === D && u.active !== false).map(u => {
     const o = open.filter(t => t.owner === u.email); return { u, o: o.length, l: o.filter(t => isLate(t)).length };
   }).sort((a, b) => b.l - a.l || b.o - a.o);
   const maxO = Math.max(1, ...members.map(x => x.o));
-  const stat = (c, n, label, sub) => `<div class="stat" style="--c:${c}"><span>${label}</span><b>${n}</b><small>${sub}</small></div>`;
-  return pageHead({ title: esc(D), sub: `${members.length} người · ${open.length} việc đang mở`, actions: isAdmin() ? `<select class="sel-s" data-a="deptsel" aria-label="Chọn phòng">${S.depts.map(d => `<option ${d === D ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>` : '' })
-    + `<div class="wrap content">
-      <div class="stats">${stat('#3F3AAE', open.length, 'Đang làm', 'việc mở')}${stat('#D92D20', late.length, 'Quá hạn', 'trong phòng')}${stat('#E8A900', rev.length, 'Chờ duyệt', 'đã báo xong')}${stat('#1E7D4F', onTime == null ? '–' : onTime + '%', 'Đúng hạn tháng này', `${doneM.length} việc xong`)}</div>
-      <div class="cols"><div>
-        <div class="sec"><h2>Thành viên</h2><span class="sp"></span><small style="font-size:12px;color:var(--mute)">xếp theo việc trễ</small></div>
+  return `<div class="cols"><div>
+        <div class="sec"><h2>Thành viên</h2><span class="sp"></span><small style="font-size:12px;color:var(--mute)">việc đang làm · xếp theo việc trễ</small></div>
         ${listBox(members.map(x => `<button class="row" data-a="member" data-e="${esc(x.u.email)}">${av(x.u.email)}<span class="main-c"><span class="ttl">${esc(x.u.name)}</span><span class="meta"><span class="ell">${esc(x.u.title || ROLE[x.u.role] || '')}</span></span><span class="bar"><span style="width:${(x.o - x.l) / maxO * 100}%"></span><span class="r" style="width:${x.l / maxO * 100}%"></span></span></span><span class="side-c" style="flex-direction:column;align-items:flex-end;gap:2px;font-size:12px"><b>${x.o} việc</b><span style="color:${x.l ? 'var(--red-d)' : 'var(--grn)'}">${x.l ? x.l + ' trễ' : 'đúng hạn'}</span></span></button>`), 'Phòng chưa có thành viên.')}
       </div><div>
         <div class="sec"><h2>Phòng khác nhờ mình</h2><span class="cnt">${inbound.length}</span></div>${listBox(inbound.sort(byDue).map(t => taskRow(t, { who: 'owner', extra: 'từ ' + short(t.assignerDept) })), 'Không có.')}
         <div class="sec"><h2>Mình nhờ phòng khác</h2><span class="cnt">${outbound.length}</span></div>${listBox(outbound.sort(byDue).map(t => taskRow(t, { who: 'owner', extra: short(t.ownerDept) })), 'Không có.')}
-      </div></div></div>`;
+      </div></div>`;
 }
 
 // ---------- Dự án ----------
@@ -1001,6 +1041,8 @@ function onClick(e) {
     case 'close-task': return closeTask();
     case 'close': return closeSheet();
     case 'mtab': S.mineTab = d.v; S.who = ''; return render();
+    case 'depttab': S.deptTab = d.v; return render();
+    case 'deptf': S.deptF = d.v; S.deptTab = 'giao'; return render();
     case 'toggle-done': S.mineShowDone = !S.mineShowDone; return render();
     case 'cday': S.cal.day = d.d; if (d.d.slice(0, 7) !== S.cal.month) S.cal.month = d.d.slice(0, 7); return render();
     case 'cmonth': { const [y, m] = S.cal.month.split('-').map(Number); const nd = new Date(y, m - 1 + Number(d.n), 1); S.cal.month = ymd(nd).slice(0, 7); S.cal.day = ymd(nd); return render(); }
