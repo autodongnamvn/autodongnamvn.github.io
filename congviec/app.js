@@ -266,7 +266,7 @@ function homeView() {
   const stat = (c, n, label, sub, hash) => `<button class="stat" style="--c:${c}" data-a="go" data-h="${hash}"><span>${label}</span><b>${n}</b><small>${sub}</small></button>`;
   const focus = [...late, ...tod].sort((a, b) => (isLate(b) - isLate(a)) || byDue(a, b));
   const inboxRows = [
-    ...waitAccept().map(t => taskRow(t, { who: 'assigner', extra: 'nhờ bạn · bấm để nhận' })),
+    ...waitAccept().map(t => taskRow(t, { who: 'assigner', extra: 'chờ bạn tiếp nhận · bấm để xem' })),
     ...waitReview().map(t => taskRow(t, { who: 'owner', extra: 'đã báo xong' })),
     ...waitDecide().map(t => taskRow(t, { who: 'owner' })),
   ].slice(0, 5);
@@ -379,7 +379,7 @@ function calView() {
 function inboxView() {
   const acc = waitAccept(), rev = waitReview(), dec = waitDecide();
   const accCard = t => `<div class="card pad" style="display:flex;flex-direction:column;gap:10px">
-    <div style="display:flex;gap:10px;align-items:center">${av(t.assigner)}<div style="flex:1;min-width:0"><b style="font-size:14.5px">${esc(t.title)}</b><div style="font-size:12.5px;color:var(--mute)">${esc(nm(t.assigner))} · ${esc(short(t.assignerDept))} nhờ · hạn ${fmtDM(t.due) || '—'}</div></div></div>
+    <div style="display:flex;gap:10px;align-items:center">${av(t.assigner)}<div style="flex:1;min-width:0"><b style="font-size:14.5px">${esc(t.title)}</b><div style="font-size:12.5px;color:var(--mute)">${esc(nm(t.assigner))} · ${esc(short(t.assignerDept))} · hạn đề xuất ${fmtDM(t.due) || '—'}</div></div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm pri" data-a="accept" data-id="${t.id}">Nhận việc</button><button class="btn sm" data-a="propose" data-id="${t.id}">Đề xuất hạn khác</button><button class="btn sm bad" data-a="reject" data-id="${t.id}">Từ chối</button><span style="flex:1"></span><button class="btn sm" data-a="open" data-id="${t.id}">Chi tiết</button></div></div>`;
   const revCard = t => `<div class="card pad" style="display:flex;flex-direction:column;gap:10px">
     <div style="display:flex;gap:10px;align-items:center">${av(t.owner)}<div style="flex:1;min-width:0"><b style="font-size:14.5px">${esc(t.title)}</b><div style="font-size:12.5px;color:var(--mute)">${esc(nm(t.owner))} báo xong ${fmtTime(t.submittedAt)}</div></div></div>
@@ -393,7 +393,7 @@ function inboxView() {
   const total = acc.length + rev.length + dec.length;
   return pageHead({ title: 'Cần xử lý', sub: total ? `${total} việc đang chờ bạn quyết định` : 'Không có việc nào chờ bạn', actions: unread() ? `<button class="btn sm" data-a="read-all">Đọc hết thông báo</button>` : '' })
     + `<div class="wrap content">
-      ${sec('Chờ tôi nhận (phòng khác nhờ)', acc.length, 'pink', acc.map(accCard).join(''))}
+      ${sec('Chờ tôi tiếp nhận (việc từ phòng khác)', acc.length, 'pink', acc.map(accCard).join(''))}
       ${sec('Chờ tôi nghiệm thu', rev.length, 'warn', rev.map(revCard).join(''))}
       ${sec('Chờ tôi quyết định', dec.length, 'bad', dec.map(decCard).join(''))}
       ${!total ? '<div class="empty"><b>Đã xử lý hết 🎉</b>Khi có việc cần bạn nhận, duyệt hoặc đồng ý dời hạn, việc sẽ hiện ở đây.</div>' : ''}
@@ -464,8 +464,8 @@ function deptPeople(D) {
         <div class="sec"><h2>Thành viên</h2><span class="sp"></span><small style="font-size:12px;color:var(--mute)">việc đang làm · xếp theo việc trễ</small></div>
         ${listBox(members.map(x => `<button class="row" data-a="member" data-e="${esc(x.u.email)}">${av(x.u.email)}<span class="main-c"><span class="ttl">${esc(x.u.name)}</span><span class="meta"><span class="ell">${esc(x.u.title || ROLE[x.u.role] || '')}</span></span><span class="bar"><span style="width:${(x.o - x.l) / maxO * 100}%"></span><span class="r" style="width:${x.l / maxO * 100}%"></span></span></span><span class="side-c" style="flex-direction:column;align-items:flex-end;gap:2px;font-size:12px"><b>${x.o} việc</b><span style="color:${x.l ? 'var(--red-d)' : 'var(--grn)'}">${x.l ? x.l + ' trễ' : 'đúng hạn'}</span></span></button>`), 'Phòng chưa có thành viên.')}
       </div><div>
-        <div class="sec"><h2>Phòng khác nhờ mình</h2><span class="cnt">${inbound.length}</span></div>${listBox(inbound.sort(byDue).map(t => taskRow(t, { who: 'owner', extra: 'từ ' + short(t.assignerDept) })), 'Không có.')}
-        <div class="sec"><h2>Mình nhờ phòng khác</h2><span class="cnt">${outbound.length}</span></div>${listBox(outbound.sort(byDue).map(t => taskRow(t, { who: 'owner', extra: short(t.ownerDept) })), 'Không có.')}
+        <div class="sec"><h2>Việc nhận từ phòng khác</h2><span class="cnt">${inbound.length}</span></div>${listBox(inbound.sort(byDue).map(t => taskRow(t, { who: 'owner', extra: 'từ ' + short(t.assignerDept) })), 'Không có.')}
+        <div class="sec"><h2>Việc giao cho phòng khác</h2><span class="cnt">${outbound.length}</span></div>${listBox(outbound.sort(byDue).map(t => taskRow(t, { who: 'owner', extra: short(t.ownerDept) })), 'Không có.')}
       </div></div>`;
 }
 
@@ -528,7 +528,7 @@ function taskView(id) {
   if (isOpen(t) && t.accept === 'pending') {
     if (amOwner) {
       const h = 24 - Math.floor((Date.now() - (t.acceptAskedAt || Date.now())) / 3600e3);
-      banner = `<div class="banner b-pink"><span><b>${esc(nm(t.assigner))}</b> (${esc(short(t.assignerDept))}) nhờ bạn việc này, hạn đề nghị <b>${fmtDM(t.due) || 'chưa đặt'}</b>. ${h > 0 ? `Còn ${h} giờ để trả lời.` : 'Đã quá 24 giờ.'}</span>
+      banner = `<div class="banner b-pink"><span><b>${esc(nm(t.assigner))}</b> (${esc(short(t.assignerDept))}) giao bạn việc này, hạn đề xuất <b>${fmtDM(t.due) || 'chưa đặt'}</b>. ${h > 0 ? `Còn ${h} giờ để trả lời.` : 'Đã quá 24 giờ.'}</span>
         <div class="btns"><button class="btn sm pri" data-a="accept" data-id="${id}">Nhận việc</button><button class="btn sm" data-a="propose" data-id="${id}">Đề xuất hạn khác</button><button class="btn sm bad" data-a="reject" data-id="${id}">Từ chối</button></div></div>`;
     } else banner = `<div class="banner b-pink">Đang chờ <b>${esc(nm(t.owner))}</b> bấm nhận việc.</div>`;
   }
@@ -841,7 +841,7 @@ async function saveTask(form, sh) {
     }
     Object.assign(base, access({ ...t, ...base }, parent));
     const ops = [{ op: 'update', path: `tasks/${old.id}`, data: base }, logOp(old.id, ownerChanged ? `đã chuyển việc sang ${nm(owner)}` : 'đã sửa việc')];
-    if (ownerChanged) ops.push(notiOp(owner, base.accept === 'pending' ? `${short(t.assignerDept)} nhờ bạn 1 việc` : `${nm(me())} giao bạn 1 việc`, t.title, old.id));
+    if (ownerChanged) ops.push(notiOp(owner, base.accept === 'pending' ? `${short(t.assignerDept)} giao bạn 1 việc, cần tiếp nhận` : `${nm(me())} giao bạn 1 việc`, t.title, old.id));
     if (old.projectId !== base.projectId && !parentId) {
       if (old.projectId) ops.push({ op: 'update', path: `projects/${old.projectId}`, data: { taskTotal: store.inc(-1), ...(old.status === 'done' ? { taskDone: store.inc(-1) } : {}) } });
       if (base.projectId) ops.push({ op: 'update', path: `projects/${base.projectId}`, data: { taskTotal: store.inc(1), ...(old.status === 'done' ? { taskDone: store.inc(1) } : {}) } });
@@ -865,7 +865,7 @@ async function saveTask(form, sh) {
     if (parent.status === 'done' || parent.status === 'todo') pd.status = 'doing';
     ops.push({ op: 'update', path: `tasks/${parent.id}`, data: pd });
   } else if (t.projectId) ops.push({ op: 'update', path: `projects/${t.projectId}`, data: { taskTotal: store.inc(1) } });
-  ops.push(notiOp(owner, cross ? `${short(t.assignerDept)} nhờ bạn 1 việc` : `${nm(me())} giao bạn 1 việc`, `${t.title}${t.due ? ' · hạn ' + fmtDM(t.due) : ''}`, id));
+  ops.push(notiOp(owner, cross ? `${short(t.assignerDept)} giao bạn 1 việc, cần tiếp nhận` : `${nm(me())} giao bạn 1 việc`, `${t.title}${t.due ? ' · hạn ' + fmtDM(t.due) : ''}`, id));
   for (const w of t.watchers) ops.push(notiOp(w, 'Bạn được thêm theo dõi việc', t.title, id));
   await store.batch(clean(ops));
   closeSheet();
