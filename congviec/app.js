@@ -651,6 +651,20 @@ function peopleOptions(sel) {
 function peopleChecks(name, selected = []) {
   return `<div class="pick">${[...S.users.values()].filter(u => u.active !== false && u.email !== me()).sort((a, b) => (a.dept || '').localeCompare(b.dept || '') || a.name.localeCompare(b.name)).map(u => `<label><input type="checkbox" name="${name}" value="${esc(u.email)}" ${selected.includes(u.email) ? 'checked' : ''}>${esc(u.name)}</label>`).join('')}</div>`;
 }
+function subRow(r = {}, withDue = true) {
+  return `<div class="subrow"><input name="sub_t" value="${esc(r.title || '')}" placeholder="Tên phần việc (bỏ trống = giống việc chính)" aria-label="Tên phần việc">
+    <select name="sub_o" aria-label="Người làm"><option value="">— Chọn người làm —</option>${peopleOptions(r.owner || '')}</select>
+    ${withDue ? `<input type="date" name="sub_d" value="${esc(r.due || '')}" aria-label="Hạn riêng" title="Hạn riêng (bỏ trống = theo hạn việc chính)">` : ''}
+    <button type="button" class="ibtn ghost" data-a="sub-del" aria-label="Xoá dòng">✕</button></div>`;
+}
+function subRows(rows, withDue) {
+  return `<div class="subrows" data-due="${withDue ? 1 : 0}">${(rows.length ? rows : []).map(r => subRow(r, withDue)).join('')}</div>
+    <button type="button" class="btn sm" data-a="sub-add">${ic('plus', 14, 2.6)} Thêm người / phần việc</button>`;
+}
+function readSubs(fd, mainTitle) {
+  const t = fd.getAll('sub_t'), o = fd.getAll('sub_o'), d = fd.getAll('sub_d');
+  return o.map((ow, i) => ({ title: (t[i] || '').trim() || `${mainTitle} – ${nm(ow)}`, owner: ow, due: d[i] || '' })).filter(x => x.owner);
+}
 function quickDates(cur) {
   const T = today(), d = parse(T).getDay();
   const fri = addDays(T, (5 - d + 7) % 7 || 7), eom = ymd(new Date(parse(T).getFullYear(), parse(T).getMonth() + 1, 0));
@@ -665,9 +679,9 @@ const SHEETS = {
     return {
       title: 'Tạo mới',
       body: `<div class="choose">
-        ${c('task', '#25216D', '#ECEBF7', 'task', 'Việc', 'Một đầu việc có người phụ trách và hạn. Có thể chia việc con, checklist, bật nghiệm thu.')}
+        ${c('task', '#25216D', '#ECEBF7', 'task', 'Việc', 'Làm một lần, có hạn cụ thể. Một người chịu trách nhiệm chính, có thể chia phần cho nhiều người.')}
         ${c('project', '#1E7D4F', '#E6F4EC', 'folder', 'Dự án', 'Việc lớn phát sinh, chia theo giai đoạn, nhiều người cùng làm (VD: mở chi nhánh).')}
-        ${c('tpl', '#8A4B00', '#FFF1DC', 'repeat', 'Việc định kỳ', 'Lặp lại hàng tuần / tháng / quý / năm, app tự tạo việc mỗi kỳ.')}</div>`,
+        ${c('tpl', '#8A4B00', '#FFF1DC', 'repeat', 'Việc định kỳ', 'Việc lặp lại (báo cáo tuần, chốt số tháng…). Thiết lập 1 lần, app tự giao lại mỗi kỳ.')}</div>`,
     };
   },
   task(sh) {
@@ -684,12 +698,13 @@ const SHEETS = {
         <fieldset class="fs"><legend><i>1</i>Nội dung</legend>
           <label class="fld">Tên việc *<input name="title" required value="${esc(t.title || '')}" placeholder="VD: Gửi báo giá cho khách dự án" autofocus></label>
           <label class="fld">Yêu cầu / kết quả cần có<textarea name="note" rows="2" placeholder="Mô tả ngắn để người làm hiểu đúng việc…">${esc(t.note || '')}</textarea></label>
-          ${t.id ? '' : `<label class="fld">Checklist <span class="hint">mỗi dòng một bước (không bắt buộc)</span><textarea name="checklist" rows="2"></textarea></label>`}
+          ${t.id ? '' : `<label class="fld">Các bước cần làm <span class="hint">(checklist – người phụ trách tự tick; mỗi dòng một bước, không bắt buộc)</span><textarea name="checklist" rows="2"></textarea></label>`}
         </fieldset>
         <fieldset class="fs"><legend><i>2</i>Giao cho</legend>
-          <label class="fld">Người phụ trách<select name="owner" data-a="owner-change">${peopleOptions(owner)}</select></label>
+          <label class="fld">Người chịu trách nhiệm chính<select name="owner" data-a="owner-change">${peopleOptions(owner)}</select><span class="hint">Người tổng hợp và báo kết quả cuối cùng.</span></label>
           <div id="xhint">${xhint(owner)}</div>
-          <details ${t.watchers?.length ? 'open' : ''}><summary class="lnk" style="cursor:pointer">+ Người theo dõi (chỉ nhận thông báo)</summary><div style="margin-top:8px">${peopleChecks('watchers', t.watchers || [])}</div></details>
+          ${t.id || parent ? '' : `<div class="fld"><b class="lbl">Nhiều người cùng làm? Chia phần cho từng người</b><span class="hint">Mỗi dòng thành một việc con có người làm và hạn riêng. Bỏ trống tên nếu mọi người làm cùng nội dung (VD: mỗi chi nhánh nộp số liệu).</span>${subRows([], true)}</div>`}
+          <details ${t.watchers?.length ? 'open' : ''}><summary class="lnk" style="cursor:pointer">+ Người cần nắm thông tin <span class="hint">(không phải làm, chỉ nhận thông báo – VD: sếp, phòng liên quan)</span></summary><div style="margin-top:8px">${peopleChecks('watchers', t.watchers || [])}</div></details>
         </fieldset>
         <fieldset class="fs"><legend><i>3</i>Thời hạn & nghiệm thu</legend>
           <label class="fld">Hạn hoàn thành<input type="date" name="due" value="${esc(due)}"></label>
@@ -749,15 +764,15 @@ const SHEETS = {
       title: t.id ? 'Sửa việc định kỳ' : 'Việc định kỳ mới',
       body: `<fieldset class="fs"><legend><i>1</i>Nội dung</legend>
           <label class="fld">Tên việc *<input name="title" required value="${esc(t.title || '')}" placeholder="VD: Báo cáo doanh số tuần" autofocus></label>
-          <label class="fld">Người phụ trách<select name="owner">${peopleOptions(t.owner)}</select></label>
+          <label class="fld">Người chịu trách nhiệm chính<select name="owner">${peopleOptions(t.owner)}</select><span class="hint">Mỗi kỳ người này nhận việc và báo kết quả cuối cùng.</span></label>
           <label class="sw"><input type="checkbox" name="review" ${t.review ? 'checked' : ''}><span>Cần nghiệm thu</span></label></fieldset>
         <fieldset class="fs"><legend><i>2</i>Lịch lặp</legend>
           <div class="two"><label class="fld">Lặp lại<select name="freq" data-a="freq-change">${Object.entries(FREQ).map(([k, v]) => `<option value="${k}" ${k === fq ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
           <label class="fld">Tạo việc trước<select name="lead">${[1, 2, 3, 5, 7, 10, 14].map(n => `<option value="${n}" ${Number(t.lead) === n ? 'selected' : ''}>${n} ngày</option>`).join('')}</select></label></div>
           ${sched}</fieldset>
-        <fieldset class="fs"><legend><i>3</i>Mỗi kỳ gồm</legend>
-          <label class="fld">Checklist <span class="hint">mỗi dòng một bước</span><textarea name="checklist" rows="3">${esc((t.checklist || []).join('\n'))}</textarea></label>
-          <label class="fld">Việc con <span class="hint">mỗi dòng: tên | email người làm</span><textarea name="subs" rows="3" placeholder="Số liệu CN Mê Linh | email@…">${esc((t.subs || []).map(s => s.title + (s.owner ? ' | ' + s.owner : '')).join('\n'))}</textarea></label></fieldset>
+        <fieldset class="fs"><legend><i>3</i>Mỗi kỳ gồm <span class="hint" style="text-transform:none;letter-spacing:0">(không bắt buộc)</span></legend>
+          <label class="fld">Các bước cần làm <span class="hint">(checklist – người phụ trách tự tick; mỗi dòng một bước)</span><textarea name="checklist" rows="3" placeholder="VD: Lấy số từ CRM&#10;Đối chiếu kho xe&#10;Gửi nhóm Zalo">${esc((t.checklist || []).join('\n'))}</textarea></label>
+          <div class="fld"><b class="lbl">Phần việc giao cho người khác</b><span class="hint">Mỗi kỳ, mỗi dòng tự thành một việc con giao cho người đó, hạn theo hạn kỳ. VD: 4 TCN mỗi người nộp số liệu chi nhánh, người phụ trách chính tổng hợp.</span>${subRows(t.subs || [], false)}</div></fieldset>
         <label class="sw"><input type="checkbox" name="active" ${t.active !== false ? 'checked' : ''}><span>Đang chạy</span></label>`,
       foot: `${t.id ? `<button type="button" class="btn bad" data-a="del-tpl" data-id="${t.id}">Xoá</button>` : `<button type="button" class="btn" data-a="close">Huỷ</button>`}<button class="btn pri">${t.id ? 'Lưu' : 'Tạo mẫu'}</button>`,
     };
@@ -858,8 +873,20 @@ async function saveTask(form, sh) {
     checklist: (fd.get('checklist') || '').split('\n').map(s => s.trim()).filter(Boolean).map(s => ({ t: s, d: false })),
     subTotal: 0, subDone: 0, createdAt: now(), arch: false,
   };
+  const subs = parent ? [] : readSubs(fd, title);
+  if (subs.length) { t.subTotal = subs.length; t.status = 'doing'; }
   Object.assign(t, access(t, parent));
-  const ops = [{ op: 'set', path: `tasks/${id}`, data: t, merge: false }, logOp(id, 'đã tạo việc')];
+  if (subs.length) { t.viewers = [...new Set([...t.viewers, ...subs.map(x => x.owner)])]; t.act = t.viewers; }
+  const ops = [{ op: 'set', path: `tasks/${id}`, data: t, merge: false }, logOp(id, subs.length ? `đã tạo việc, chia ${subs.length} phần` : 'đã tạo việc')];
+  subs.forEach((x, i) => {
+    const sid = store.newId('tasks'), sc = deptOf(x.owner) && deptOf(me()) && deptOf(x.owner) !== deptOf(me());
+    const st = { title: x.title, owner: x.owner, ownerDept: deptOf(x.owner), assigner: me(), assignerDept: deptOf(me()), due: x.due || t.due, note: '', review: t.review, watchers: [],
+      projectId: t.projectId, phase: t.phase, parentId: id, status: 'todo', accept: sc ? 'pending' : 'none', acceptAskedAt: sc ? now() : null,
+      checklist: [], subTotal: 0, subDone: 0, createdAt: now() + i + 1, updatedAt: now(), arch: false };
+    Object.assign(st, access(st, t));
+    ops.push({ op: 'set', path: `tasks/${sid}`, data: st, merge: false }, logOp(sid, 'đã tạo việc'));
+    if (x.owner !== owner) ops.push(notiOp(x.owner, sc ? `${short(st.assignerDept)} giao bạn 1 việc, cần tiếp nhận` : `${nm(me())} giao bạn 1 việc`, `${st.title}${st.due ? ' · hạn ' + fmtDM(st.due) : ''}`, sid));
+  });
   if (parent) {
     const pd = { subTotal: store.inc(1), updatedAt: now() };
     if (parent.status === 'done' || parent.status === 'todo') pd.status = 'doing';
@@ -971,7 +998,7 @@ async function submitSheet(form) {
       title: fd.get('title').trim(), freq: fd.get('freq'), dow: Number(fd.get('dow') || 1), day: Number(fd.get('day') || 1), month: Number(fd.get('month') || 1),
       lead: Number(fd.get('lead') || 3), owner: fd.get('owner'), review: fd.get('review') === 'on', active: fd.get('active') === 'on',
       checklist: (fd.get('checklist') || '').split('\n').map(s => s.trim()).filter(Boolean),
-      subs: (fd.get('subs') || '').split('\n').map(s => s.trim()).filter(Boolean).map(s => { const [a, b] = s.split('|').map(x => x.trim()); return { title: a, owner: (b || '').toLowerCase() }; }),
+      subs: readSubs(fd, fd.get('title').trim()).map(x => ({ title: x.title, owner: x.owner })),
       updatedAt: now(),
     };
     const id = old?.id || store.newId('templates');
@@ -1040,6 +1067,8 @@ function onClick(e) {
     case 'open': if (inSheet) closeSheet(); return openTask(d.id);
     case 'close-task': return closeTask();
     case 'close': return closeSheet();
+    case 'sub-add': { const box = el.parentElement.querySelector('.subrows'); box.insertAdjacentHTML('beforeend', subRow({}, box.dataset.due === '1')); box.lastElementChild.querySelector('select').focus(); return; }
+    case 'sub-del': return el.closest('.subrow').remove();
     case 'mtab': S.mineTab = d.v; S.who = ''; return render();
     case 'depttab': S.deptTab = d.v; return render();
     case 'deptf': S.deptF = d.v; S.deptTab = 'giao'; return render();
@@ -1123,7 +1152,7 @@ function onChange(e) {
   }
   if (a === 'freq-change') {
     const keep = Object.fromEntries(new FormData(el.form));
-    S.sheet = { ...S.sheet, freq: el.value, tpl: { ...(S.sheet.tpl || {}), ...keep, freq: el.value, checklist: (keep.checklist || '').split('\n').filter(Boolean), subs: (keep.subs || '').split('\n').filter(Boolean).map(s => { const [x, y] = s.split('|').map(v => v.trim()); return { title: x, owner: y || '' }; }), active: keep.active === 'on', review: keep.review === 'on', id: S.sheet.tpl?.id } };
+    S.sheet = { ...S.sheet, freq: el.value, tpl: { ...(S.sheet.tpl || {}), ...keep, freq: el.value, checklist: (keep.checklist || '').split('\n').filter(Boolean), subs: (() => { const f = new FormData(el.form), tt = f.getAll('sub_t'); return f.getAll('sub_o').map((o, i) => ({ title: tt[i] || '', owner: o })); })(), active: keep.active === 'on', review: keep.review === 'on', id: S.sheet.tpl?.id } };
     if (!S.sheet.tpl.id) delete S.sheet.tpl.id;
     drawSheet();
   }
