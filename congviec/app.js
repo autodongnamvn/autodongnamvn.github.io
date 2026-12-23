@@ -831,7 +831,7 @@ const SHEETS = {
         <div class="fld"><b class="lbl">Link kết quả</b><div class="links"><input name="link" type="text" inputmode="url" autocomplete="off" placeholder="Dán link (Google Drive, Facebook, TikTok…)"></div><button type="button" class="btn sm" data-a="link-add">${ic('plus', 14, 2.6)} Thêm link</button></div>
         <div class="fld"><b class="lbl">File đính kèm</b><span class="hint">Ảnh, PDF, Word, Excel, video ngắn… tối đa 25MB mỗi file.</span>
           <div id="flist" class="flist"></div>
-          <label class="btn sm fpick">${ic('clip', 14)} Chọn file<input type="file" multiple data-a="pick-files" hidden></label></div>`,
+          <label class="btn sm fpick">${ic('clip', 14)} Chọn file<input type="file" multiple data-a="pick-files" class="fhide"></label></div>`,
       foot: `<button type="button" class="btn" data-a="close">Huỷ</button><button class="btn pri">${toReview ? 'Gửi duyệt' : 'Hoàn thành'}</button>`,
     };
   },
@@ -1164,7 +1164,7 @@ function onClick(e) {
   const el = e.target.closest('[data-a]');
   if (!el) return;
   const a = el.dataset.a, d = el.dataset;
-  if (['submit-sheet', 'addchk', 'comment', 'owner-change', 'proj-change', 'freq-change', 'who', 'deptsel'].includes(a)) return;
+  if (['submit-sheet', 'addchk', 'comment', 'owner-change', 'proj-change', 'freq-change', 'who', 'deptsel', 'pick-files'].includes(a)) return;
   if (a === 'scrim') { if (e.target === el) closeSheet(); return; }
   if (a === 'tick' || a === 'untick') return onTick(e, el);
   e.preventDefault();

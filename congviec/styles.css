@@ -347,3 +347,4 @@ button.stat{cursor:pointer;font:inherit}
 .rlink span,.rfile span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#25216D}
 .rfile small{color:var(--mute)}
 .rbox{display:flex;flex-direction:column;gap:10px;border-left:3px solid #1E7D4F}
+.fpick{position:relative}.fhide{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
