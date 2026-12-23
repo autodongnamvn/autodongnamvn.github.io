@@ -334,3 +334,16 @@ button.stat{cursor:pointer;font:inherit}
 .rtab th:first-child{position:sticky;left:0;z-index:1;background:#fff}
 .rtab thead th:first-child{background:#FAFAFC}
 .rtab tr.dr.on th:first-child{background:#F1F0FA}.rtab tr.pr.on th:first-child{background:#ECEBF7}
+
+.links{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+.links input{font:inherit;font-size:13.5px;padding:9px 10px;border:1px solid var(--line);border-radius:9px;min-width:0;width:100%}
+.flist{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+.fitem{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 10px;border:1px solid var(--line);border-radius:9px;font-size:13px;background:#FAFAFC}
+.fitem span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fitem small{color:var(--mute)}
+.fpick{cursor:pointer;align-self:flex-start}
+.rres{display:flex;flex-direction:column;gap:6px}
+.rlink,.rfile{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font-size:13px;color:var(--ink,#1A1A2E);text-decoration:none;background:#fff}
+.rlink:hover,.rfile:hover{border-color:#25216D;background:#F6F5FF}
+.rlink span,.rfile span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#25216D}
+.rfile small{color:var(--mute)}
+.rbox{display:flex;flex-direction:column;gap:10px;border-left:3px solid #1E7D4F}

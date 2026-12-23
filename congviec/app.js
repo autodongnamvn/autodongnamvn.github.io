@@ -52,6 +52,8 @@ const ICON = {
   more: '<circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/>',
   tick: '<path d="M5 12l5 5 9-10"/>',
   task: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+  clip: '<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3.6-3.6a4 4 0 0 0-5.7-5.7L12 6.3M14 10a4 4 0 0 0-5.7 0l-3.6 3.6a4 4 0 0 0 5.7 5.7L12 17.7"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
 };
@@ -390,7 +392,7 @@ function inboxView() {
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm pri" data-a="accept" data-id="${t.id}">Nhận việc</button><button class="btn sm" data-a="propose" data-id="${t.id}">Đề xuất hạn khác</button><button class="btn sm bad" data-a="reject" data-id="${t.id}">Từ chối</button><span style="flex:1"></span><button class="btn sm" data-a="open" data-id="${t.id}">Chi tiết</button></div></div>`;
   const revCard = t => `<div class="card pad" style="display:flex;flex-direction:column;gap:10px">
     <div style="display:flex;gap:10px;align-items:center">${av(t.owner)}<div style="flex:1;min-width:0"><b style="font-size:14.5px">${esc(t.title)}</b><div style="font-size:12.5px;color:var(--mute)">${esc(nm(t.owner))} báo xong ${fmtTime(t.submittedAt)}</div></div></div>
-    ${t.submitNote ? `<p class="note">${esc(t.submitNote)}</p>` : ''}
+    ${t.result ? resultBox(t, true) : t.submitNote ? `<p class="note">${esc(t.submitNote)}</p>` : ''}
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm ok" data-a="approve" data-id="${t.id}">Duyệt · Xong</button><button class="btn sm bad" data-a="return" data-id="${t.id}">Trả lại</button><span style="flex:1"></span><button class="btn sm" data-a="open" data-id="${t.id}">Chi tiết</button></div></div>`;
   const decCard = t => `<div class="card pad" style="display:flex;flex-direction:column;gap:10px">
     <div style="display:flex;gap:10px;align-items:center">${av(t.owner)}<div style="flex:1;min-width:0"><b style="font-size:14.5px">${esc(t.title)}</b><div style="font-size:12.5px;color:var(--mute)">${t.accept === 'proposed' ? `${esc(nm(t.owner))} xin dời hạn ${fmtDM(t.due)} → <b>${fmtDM(t.proposedDue)}</b>` : `${esc(nm(t.owner))} từ chối`}${t.acceptNote ? ` · “${esc(t.acceptNote)}”` : ''}</div></div></div>
@@ -655,7 +657,7 @@ function taskView(id) {
     <h1>${esc(t.title)}</h1>
     ${steps}${isDesk() ? actbar : ''}${banner}
     <div class="card pad" style="display:flex;flex-direction:column;gap:12px">${meta}${t.note ? `<p class="note">${esc(t.note)}</p>` : ''}</div>
-    ${subBox}${chk}${logBox}</div>${isDesk() ? '' : actbar}`;
+    ${resultBox(t)}${subBox}${chk}${logBox}</div>${isDesk() ? '' : actbar}`;
 }
 
 // ---------- Định kỳ ----------
@@ -719,6 +721,27 @@ function peopleOptions(sel) {
 }
 function peopleChecks(name, selected = []) {
   return `<div class="pick">${[...S.users.values()].filter(u => u.active !== false && u.email !== me()).sort((a, b) => (a.dept || '').localeCompare(b.dept || '') || a.name.localeCompare(b.name)).map(u => `<label><input type="checkbox" name="${name}" value="${esc(u.email)}" ${selected.includes(u.email) ? 'checked' : ''}>${esc(u.name)}</label>`).join('')}</div>`;
+}
+const fsize = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+function resultBox(t, compact) {
+  const r = t.result; if (!r || (!r.text && !(r.links || []).length && !(r.files || []).length)) return '';
+  const links = (r.links || []).map(u => `<a class="rlink" href="${esc(u)}" target="_blank" rel="noopener">${ic('link', 14)}<span>${esc(u.replace(/^https?:\/\/(www\.)?/, ''))}</span></a>`).join('');
+  const files = (r.files || []).map(f => `<a class="rfile" href="${esc(f.url)}" target="_blank" rel="noopener">${ic('clip', 14)}<span>${esc(f.name)}</span><small>${fsize(f.size || 0)}</small></a>`).join('');
+  if (compact) return `${r.text ? `<p class="note">${esc(r.text)}</p>` : ''}${links || files ? `<div class="rres">${links}${files}</div>` : ''}`;
+  return `<div class="card pad rbox"><div class="sec" style="margin:0"><h2>Kết quả bàn giao</h2><span class="sp"></span><small style="font-size:12px;color:var(--mute)">${esc(nm(r.by || t.owner))} · ${fmtTime(r.at)}</small></div>
+    ${r.text ? `<p class="note" style="white-space:pre-wrap">${esc(r.text)}</p>` : ''}${links || files ? `<div class="rres">${links}${files}</div>` : ''}</div>`;
+}
+function renderFiles() {
+  const box = $('#flist'); if (!box) return;
+  box.innerHTML = (S.sheet.files || []).map((f, i) => `<div class="fitem">${ic('clip', 14)}<span>${esc(f.name)}</span><small>${fsize(f.size)}</small><button type="button" class="ibtn ghost" data-a="file-del" data-i="${i}" aria-label="Bỏ file">✕</button></div>`).join('');
+}
+async function uploadFile(file, taskId) {
+  if (store.mode === 'demo') return { name: file.name, size: file.size, mime: file.type, url: URL.createObjectURL(file) };
+  const url = window.CV_CONFIG?.UPLOAD_URL; if (!url) throw new Error('Chưa cấu hình nơi lưu file');
+  const data = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = no; fr.readAsDataURL(file); });
+  const res = await fetch(url, { method: 'POST', body: JSON.stringify({ idToken: await store.idToken(), taskId, name: file.name, mime: file.type, data }) }).then(r => r.json());
+  if (!res.ok) throw new Error(res.error || 'Tải file lỗi');
+  return { name: res.name, size: res.size, mime: res.mime, url: res.url, id: res.id };
 }
 function subRow(r = {}, withDue = true) {
   return `<div class="subrow"><input name="sub_t" value="${esc(r.title || '')}" placeholder="Tên phần việc (bỏ trống = giống việc chính)" aria-label="Tên phần việc">
@@ -804,7 +827,11 @@ const SHEETS = {
     return {
       title: toReview ? 'Báo xong · Gửi duyệt' : 'Hoàn thành việc',
       body: `${openSubs > 0 ? `<div class="banner b-warn">Còn ${openSubs} việc con chưa xong. Nếu vẫn đóng, hãy ghi lý do.</div>` : ''}
-        <label class="fld">${openSubs > 0 ? 'Lý do đóng *' : 'Kết quả / ghi chú'}<textarea name="note" rows="3" ${openSubs > 0 ? 'required' : ''} autofocus placeholder="VD: đã gửi file báo cáo qua Zalo nhóm…"></textarea></label>`,
+        <label class="fld">${openSubs > 0 ? 'Lý do đóng *' : 'Nội dung kết quả'}<textarea name="note" rows="3" ${openSubs > 0 ? 'required' : ''} autofocus placeholder="Mô tả ngắn đã làm được gì, số liệu chính…"></textarea></label>
+        <div class="fld"><b class="lbl">Link kết quả</b><div class="links"><input name="link" type="text" inputmode="url" autocomplete="off" placeholder="Dán link (Google Drive, Facebook, TikTok…)"></div><button type="button" class="btn sm" data-a="link-add">${ic('plus', 14, 2.6)} Thêm link</button></div>
+        <div class="fld"><b class="lbl">File đính kèm</b><span class="hint">Ảnh, PDF, Word, Excel, video ngắn… tối đa 25MB mỗi file.</span>
+          <div id="flist" class="flist"></div>
+          <label class="btn sm fpick">${ic('clip', 14)} Chọn file<input type="file" multiple data-a="pick-files" hidden></label></div>`,
       foot: `<button type="button" class="btn" data-a="close">Huỷ</button><button class="btn pri">${toReview ? 'Gửi duyệt' : 'Hoàn thành'}</button>`,
     };
   },
@@ -1041,12 +1068,23 @@ async function submitSheet(form) {
   }
   if (sh.kind === 'finish') {
     const note = (fd.get('note') || '').trim();
+    const links = fd.getAll('link').map(x => String(x).trim()).filter(Boolean).map(x => /^https?:\/\//i.test(x) ? x : 'https://' + x);
+    const pend = S.sheet.files || [], files = [], btn = form.querySelector('.sheet-ft .btn.pri'), label = btn?.textContent;
+    for (let i = 0; i < pend.length; i++) {
+      if (btn) btn.textContent = `Đang tải file ${i + 1}/${pend.length}…`;
+      try { files.push(await uploadFile(pend[i], t.id)); }
+      catch (err) { if (btn) btn.textContent = label; throw new Error(`File “${pend[i].name}”: ${err.message || err}`); }
+    }
+    const result = (note || links.length || files.length) ? { text: note, links, files, by: me(), at: now() } : null;
+    const extra = [links.length ? `${links.length} link` : '', files.length ? `${files.length} file` : ''].filter(Boolean).join(', ');
+    const logTxt = (note ? `: ${note}` : '') + (extra ? ` (kèm ${extra})` : '');
     if (t.review && t.assigner !== me()) {
-      await store.batch(clean([{ op: 'update', path: `tasks/${t.id}`, data: { status: 'review', submittedAt: now(), submitNote: note, updatedAt: now() } }, logOp(t.id, 'báo xong · gửi duyệt' + (note ? `: ${note}` : '')), notiOp(t.assigner, `${t.title} chờ bạn duyệt`, `${nm(me())} đã báo xong`, t.id)]));
+      await store.batch(clean([{ op: 'update', path: `tasks/${t.id}`, data: { status: 'review', submittedAt: now(), submitNote: note, result, updatedAt: now() } }, logOp(t.id, 'báo xong · gửi duyệt' + logTxt), notiOp(t.assigner, `${t.title} chờ bạn duyệt`, `${nm(me())} đã báo xong${extra ? ' · kèm ' + extra : ''}`, t.id)]));
       closeSheet(); return toast('Đã gửi duyệt');
     }
     const ops = await setDone(t, note);
-    ops.push(logOp(t.id, 'đã hoàn thành' + (note ? `: ${note}` : '')), notiOp(t.assigner, `${nm(me())} đã hoàn thành`, t.title, t.id));
+    if (result) ops[0].data.result = result;
+    ops.push(logOp(t.id, 'đã hoàn thành' + logTxt), notiOp(t.assigner, `${nm(me())} đã hoàn thành`, t.title, t.id));
     await store.batch(clean(ops)); closeSheet(); celebrate(); return;
   }
   if (sh.kind === 'project') {
@@ -1141,6 +1179,8 @@ function onClick(e) {
     case 'mtab': S.mineTab = d.v; S.who = ''; return render();
     case 'depttab': S.deptTab = d.v; return render();
     case 'rep-p': S.repP = d.v; return render();
+    case 'link-add': { const box = el.parentElement.querySelector('.links'); box.insertAdjacentHTML('beforeend', '<input name="link" type="text" inputmode="url" autocomplete="off" placeholder="Dán link khác…">'); box.lastElementChild.focus(); return; }
+    case 'file-del': S.sheet.files.splice(+d.i, 1); return renderFiles();
     case 'rep-dept': S.repDept = S.repDept === d.v ? '__none' : d.v; S.repUser = ''; return render();
     case 'rep-user': S.repUser = d.e === S.repUser ? '' : d.e; render(); if (S.repUser) setTimeout(() => $('#repdetail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); return;
     case 'deptf': S.deptF = d.v; S.deptTab = 'giao'; return render();
@@ -1211,6 +1251,12 @@ async function onSubmit(e) {
 function onChange(e) {
   const el = e.target, a = el.dataset.a;
   if (a === 'who') { S.who = el.value; return render(); }
+  if (a === 'pick-files') {
+    const big = [...el.files].filter(f => f.size > 25 * 1048576);
+    S.sheet.files = [...(S.sheet.files || []), ...[...el.files].filter(f => f.size <= 25 * 1048576)]; el.value = '';
+    if (big.length) toast(`Bỏ qua ${big.length} file quá 25MB`);
+    return renderFiles();
+  }
   if (a === 'deptsel') { S.deptSel = el.value; return render(); }
   if (a === 'owner-change') {
     const h = $('#xhint'); if (h) h.innerHTML = xhint(el.value);

@@ -10,5 +10,6 @@ window.CV_CONFIG = {
   },
   OWNER_EMAIL: "quangnghia.nguyen2106@gmail.com",
   ONESIGNAL_APP_ID: "75281239-3990-4845-87d0-ef3f9b73161e",
+  UPLOAD_URL: "https://script.google.com/macros/s/AKfycbwULKb8wtK1RhmGSUcWDUAvGyqvho4MXB-lsekElLx6D3QRBizkCDU--05ZtYfHAZx4/exec",
   ICON: "../icon-192.png"
 };

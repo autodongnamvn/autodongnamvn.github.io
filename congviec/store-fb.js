@@ -42,6 +42,7 @@ export function createStore(config) {
       }
     },
     signOut: () => signOut(auth),
+    idToken: () => auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(''),
     async get(path) { const s = await getDoc(ref(path)); return s.exists() ? { id: s.id, ...s.data() } : null; },
     // spec: {doc:'a/b'} hoặc {col:'tasks', where:[[f,op,v]...], order:[f,dir]}
     watch(spec, cb, onErr) {
